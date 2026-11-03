@@ -7,7 +7,7 @@ import {
   OrchestratorMcpFailure,
   type OrchestrationV2Command,
 } from "@t3tools/contracts";
-import * as Crypto from "effect/Crypto";
+import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as Effect from "effect/Effect";
 import { modelSelectionCommandType } from "@t3tools/shared/model";
 
@@ -103,7 +103,12 @@ export const layer = McpToolAccess.toLayer(ThreadToolkit, {
         });
       const { task, threadId } = yield* scheduler
         .runNow({ id: input.taskId })
-        .pipe(Effect.mapError(unavailable));
+        .pipe(
+          Effect.mapError(
+            (error) =>
+              new OrchestratorMcpFailure({ code: "orchestration_error", message: error.message }),
+          ),
+        );
       const scope = yield* McpInvocationContext.McpInvocationContext;
       return {
         taskId: task.id,
@@ -362,9 +367,9 @@ export const layer = McpToolAccess.toLayer(ThreadToolkit, {
               message: "set_collection with collectionId requires collectionTitle.",
             });
           }
-          const crypto = yield* Crypto.Crypto;
+          const random = yield* SecureRandom.SecureRandom;
           const id =
-            input.collectionId ?? `collection:${yield* crypto.randomUUIDv4().pipe(Effect.orDie)}`;
+            input.collectionId ?? `collection:${yield* random.uuidV4().pipe(Effect.orDie)}`;
           command = {
             ...common,
             type: "thread.collection.set",
