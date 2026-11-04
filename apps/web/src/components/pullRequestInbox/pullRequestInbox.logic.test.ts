@@ -168,13 +168,25 @@ describe("buildAddressFeedbackPrompt", () => {
       new Map([["b", "decline"]]),
     );
     expect(prompt).toContain("https://github.com/acme/web/pull/7");
-    expect(prompt).toContain("2 unresolved review threads");
-    expect(prompt).toContain(
-      'Decline (reply and resolve): src/a.ts:4 (greptile-apps): "Rename this"',
-    );
+    expect(prompt).toContain("2 unresolved review comments");
+    expect(prompt).toContain('Push back: src/a.ts:4 (greptile-apps): "Rename this"');
     expect(prompt).not.toContain("Fix: ");
     expect(prompt).toContain("conflicts with `main`");
     expect(prompt).toContain("Checks are failing");
-    expect(prompt).toContain("push the branch");
+    expect(prompt).toContain("Push the branch");
+    expect(prompt).toContain("why you pushed back, then resolve it");
+    expect(prompt).toContain("gh pr edit 7 --add-reviewer");
+  });
+
+  it("asks for a reply and a fresh review when changes were requested without threads", () => {
+    const pullRequest = entry({ reviewDecision: "changes-requested", reviewThreads: [] });
+    const prompt = buildAddressFeedbackPrompt(
+      pullRequest,
+      inboxAttention(pullRequest, "max"),
+      new Map(),
+    );
+    expect(prompt).toContain("Reply on the PR");
+    expect(prompt).toContain("gh pr edit 7 --add-reviewer");
+    expect(prompt).not.toContain("resolve it");
   });
 });

@@ -125,11 +125,12 @@ export function buildAddressFeedbackPrompt(
     `Address the open feedback on ${entry.url} (${entry.repository}#${entry.number}, branch \`${entry.headBranch}\`).`,
     "",
   ];
-  if (attention.unresolved.length > 0) {
+  const threads = attention.unresolved.length;
+  if (threads > 0) {
     lines.push(
-      `There ${attention.unresolved.length === 1 ? "is 1 unresolved review thread" : `are ${attention.unresolved.length} unresolved review threads`}. Read each one with \`gh\`. For each:`,
-      "- If it is right, fix it, reply briefly with what changed, and resolve the thread.",
-      "- If it is wrong, out of scope, or not worth the churn, reply with a short reason and resolve it. Do not make changes just to satisfy a reviewer bot.",
+      `There ${threads === 1 ? "is 1 unresolved review comment" : `are ${threads} unresolved review comments`} on this PR. Read each one with \`gh\` and decide whether it should be fixed or pushed back on:`,
+      "- If it is right, fix it.",
+      "- If it is wrong, out of scope, or not worth the churn, push back with a short reason. Do not make changes just to satisfy a reviewer bot.",
     );
   }
   const fixes = attention.unresolved.filter((thread) => verdicts.get(thread.id) === "fix");
@@ -137,12 +138,11 @@ export function buildAddressFeedbackPrompt(
   if (fixes.length > 0 || declines.length > 0) {
     lines.push("", "I already made these calls; follow them:");
     for (const thread of fixes) lines.push(`- Fix: ${threadExcerpt(thread)}`);
-    for (const thread of declines)
-      lines.push(`- Decline (reply and resolve): ${threadExcerpt(thread)}`);
+    for (const thread of declines) lines.push(`- Push back: ${threadExcerpt(thread)}`);
   }
-  if (attention.changesRequested && attention.unresolved.length === 0) {
+  if (attention.changesRequested && threads === 0) {
     lines.push(
-      "- A reviewer requested changes. Read the latest reviews and address what they asked for.",
+      `A reviewer requested changes on this PR. Read the latest reviews (\`gh pr view ${entry.number} --json reviews\`) and decide the same way: fix what is right, push back on what is not.`,
     );
   }
   if (attention.conflicting) {
@@ -153,6 +153,19 @@ export function buildAddressFeedbackPrompt(
   if (attention.checksFailing) {
     lines.push("- Checks are failing. Find out why and fix what belongs to this change.");
   }
-  lines.push("", "When you are done, push the branch and give me a one-line summary per item.");
+  lines.push("", "When you are done:", "- Push the branch.");
+  if (threads > 0) {
+    lines.push(
+      "- Reply to every comment with what you changed or why you pushed back, then resolve it.",
+    );
+  } else if (attention.changesRequested) {
+    lines.push("- Reply on the PR with what you changed and what you pushed back on.");
+  }
+  if (attention.changesRequested || threads > 0) {
+    lines.push(
+      `- Re-request review from each person who left feedback (\`gh pr edit ${entry.number} --add-reviewer <login>\`). Skip bots.`,
+    );
+  }
+  lines.push("- Give me a one-line summary per item.");
   return lines.join("\n");
 }
