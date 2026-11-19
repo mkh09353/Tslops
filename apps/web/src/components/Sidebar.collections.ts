@@ -1,6 +1,10 @@
-import type { EnvironmentId, OrchestrationV2ThreadCollection } from "@t3tools/contracts";
+import {
+  isListedThreadLineage,
+  type EnvironmentId,
+  type OrchestrationV2ThreadCollection,
+} from "@t3tools/contracts";
 
-import { isSidebarHiddenThread, resolveSidebarThreadStatus } from "./Sidebar.logic";
+import { resolveSidebarThreadStatus } from "./Sidebar.logic";
 import { randomUUID } from "../lib/utils";
 import { appAtomRegistry } from "../rpc/atomRegistry";
 import { environmentThreadShells } from "../state/threads";
@@ -63,7 +67,11 @@ export function groupSidebarCollections(threads: readonly CollectionThread[]): S
   >();
   for (const thread of threads) {
     const collection = thread.collection;
-    if (collection == null || thread.archivedAt !== null || isSidebarHiddenThread(thread)) {
+    if (
+      collection == null ||
+      thread.archivedAt !== null ||
+      !isListedThreadLineage(thread.lineage)
+    ) {
       continue;
     }
     const key = sidebarCollectionKey(thread.environmentId, collection.id);
