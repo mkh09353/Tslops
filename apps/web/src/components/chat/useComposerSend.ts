@@ -105,6 +105,7 @@ import {
   previewAnnotationContextReference,
   responseContextReference,
 } from "../../lib/composerContextRecords";
+import { readScopedCollectionForNewThread } from "../../state/entities";
 import { environmentServerConfigsAtom, serverEnvironment } from "../../state/server";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { threadEnvironment } from "../../state/threads";
@@ -1591,6 +1592,8 @@ export function useComposerSend(input: ComposerSendInput) {
     let backgroundDraftOpened = false;
     let turnStartSucceeded = false;
     if (failure === null && turnAttachmentsResult._tag === "Success") {
+      // New threads join the collection the sidebar is narrowed to.
+      const scopedCollection = readScopedCollectionForNewThread(activeThread.environmentId);
       const bootstrap =
         isLocalDraftThread || baseBranchForWorktree
           ? {
@@ -1605,6 +1608,7 @@ export function useComposerSend(input: ComposerSendInput) {
                       branch: activeThreadBranch,
                       worktreePath: activeThread.worktreePath,
                       createdAt: activeThread.createdAt,
+                      ...(scopedCollection === null ? {} : { collection: scopedCollection }),
                     },
                   }
                 : {}),

@@ -6528,6 +6528,7 @@
   "6e63446be265174c": "Issues öffnen",
   "c239ef746faef305": "T3 Code in einer anderen App verwenden (MCP)",
   "c4a57796810f295b": "Workflows öffnen",
+  "cc220d8ceaadc4a3": "Open map",
   "cb786d50180baabf": "Nutzung öffnen",
   "43bf8f748f083289": "Nächsten Arbeitsbereich fokussieren",
   "b67bb846c01caafa": "Vorherigen Arbeitsbereich fokussieren",
@@ -20910,6 +20911,7 @@
   "c4828c33d09ed09c": "Vorwärts",
   "18600b36873c0a35": "T3-Code-Startseite",
   "b1b6544a2908aef6": "Issues",
+  "5bc4a87811bd5ff1": "Map",
   "883cb1fd1467ce6f": "Nutzung",
   "aba2fe3ecdb4e1ed": [
     [
@@ -21503,6 +21505,106 @@
     " erneut über die Update-Schaltfläche."
   ],
   "9e415f0ae5ad30e1": "Anbieter-Update unterbrochen",
+  "ad1830104231f7f8": "Map of threads grouped by area",
+  "678da2d94b67403a": [
+    [
+      "threadCount",
+      "plural",
+      {
+        "one": [["threadCount"], " thread"],
+        "other": [["threadCount"], " threads"]
+      }
+    ]
+  ],
+  "9b057ece721dc426": [["openCount"], " open"],
+  "aed763efb0a6d555": "New thread",
+  "2987c11b6e82158a": "Unsorted",
+  "0556660926a74c0b": [
+    ["openCount"],
+    " open · ",
+    [
+      "threadCount",
+      "plural",
+      {
+        "one": [["threadCount"], " thread"],
+        "other": [["threadCount"], " threads"]
+      }
+    ],
+    " in ",
+    [
+      "areaCount",
+      "plural",
+      {
+        "one": [["areaCount"], " area"],
+        "other": [["areaCount"], " areas"]
+      }
+    ]
+  ],
+  "62c1aa503c7811d4": [["unloadedCount"], " older settled not shown"],
+  "069258601f9cdfbf": "Find a thread or pull request",
+  "9d48feb614332d65": "Find a thread or PR",
+  "481c4287ed5320ed": "Yesterday",
+  "67a3ce4fde4e03a4": "This week",
+  "41489e7d485c3042": "Last 30 days",
+  "02d3f6252a48afb1": "Older",
+  "71fe0f73eb376cae": "Filter recent threads",
+  "714ea3bbb05279c1": ["Show ", ["moreCount"], " more"],
+  "e1129925c8278fa6": [["movedThisWeek"], " moved this week"],
+  "6807579450870054": [["idleTwoWeeks"], " idle two weeks or more"],
+  "44cafdd288ad951c": [
+    [
+      "mergedPullRequests",
+      "plural",
+      {
+        "one": [["mergedPullRequests"], " PR merged"],
+        "other": [["mergedPullRequests"], " PRs merged"]
+      }
+    ]
+  ],
+  "d6b82b9bb5cc1116": [
+    [
+      "openPullRequests",
+      "plural",
+      {
+        "one": [["openPullRequests"], " PR in review"],
+        "other": [["openPullRequests"], " PRs in review"]
+      }
+    ]
+  ],
+  "22093f21deec9ac7": "Back to recent",
+  "70c9603140aba431": [["open"], " open, ", ["settled"], " settled."],
+  "4d0becceceffd466": "Nothing has moved here lately.",
+  "126cbf095a74fc95": "Orchestrator",
+  "4b4347a583a51a97": "Needs you",
+  "cfe0b617353e2e5d": "Open",
+  "10dce9586eda39fd": "Settled",
+  "cb006dae531bac5e": ["Show all ", ["settledCount"]],
+  "294029ec64d1810f": "Ask the orchestrator",
+  "e744c0195e825dc6": "Ask the orchestrator about this area",
+  "68dba1d0550aee81": "Ask",
+  "893c7cbd65763273": ["Open, ", ["updated"]],
+  "99bf27fb9a1b2682": ["Settled, ", ["updated"]],
+  "c8fb00dedf618f0c": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " PR"],
+        "other": [["count"], " PRs"]
+      }
+    ]
+  ],
+  "22b658b10e5c38ac": "Map",
+  "15daa9a7a1caf06d": "Threads show up here grouped by collection once you start some.",
+  "1b7c524fccf06537": "Needs you",
+  "4e75df7455b385ac": "Failed",
+  "966d933bc1ed92c2": "Working",
+  "df72e02ce8cda82f": "Recent",
+  "ac8f92747ba08131": "All",
+  "a0a9ab3f8cc659cf": "Open",
+  "3d9b354325f8f174": "No threads match.",
+  "b54cf575c4244715": "These threads are in no collection yet, so no orchestrator answers for them.",
+  "c779e60d213795f7": "Ask where we stand",
   "aed147971ae54e39": "Kopieren fehlgeschlagen",
   "6f1987ad33d55517": ["Sättigung und Helligkeit von ", ["label"]],
   "7370efcc114209eb": ["Sättigung von ", ["label"]],

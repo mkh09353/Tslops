@@ -87,6 +87,7 @@ import {
   SquarePenIcon,
   TextSearchIcon,
   UserPlusIcon,
+  WaypointsIcon,
   WorkflowIcon,
 } from "lucide-react";
 import { openThreadFind } from "./chat/threadFindStore";
@@ -1936,6 +1937,16 @@ function OpenCommandPaletteDialog(props: {
     });
   }
 
+  actionItems.push({
+    kind: "action",
+    value: "action:map",
+    searchTerms: ["map", "graph", "areas", "collections", "orchestrator", "overview"],
+    title: gt`Open map`,
+    icon: <WaypointsIcon className={ITEM_ICON_CLASS} />,
+    run: async () => {
+      await navigate({ to: "/map" });
+    },
+  });
   actionItems.push({
     kind: "action",
     value: "action:usage",
