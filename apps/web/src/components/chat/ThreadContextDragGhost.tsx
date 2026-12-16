@@ -1,5 +1,7 @@
-import { LayersIcon, MessagesSquareIcon } from "lucide-react";
+import { MessagesSquareIcon } from "lucide-react";
 import { createPortal } from "react-dom";
+
+import { textDirection } from "~/textDirection";
 
 import { useThreadContextDragGhost } from "./threadContextDrag";
 
@@ -13,16 +15,12 @@ export function ThreadContextDragGhost() {
       style={{ transform: `translate(${ghost.x + 12}px, ${ghost.y + 12}px)` }}
     >
       <MessagesSquareIcon className="size-4 shrink-0 text-secondary-label" />
-      <span className="truncate">{ghost.title}</span>
+      <span className="truncate" dir={textDirection(ghost.title)}>
+        {ghost.title}
+      </span>
       {ghost.count > 1 ? (
         <span className="shrink-0 rounded-full bg-muted px-1.5 text-xs text-secondary-label">
           +{ghost.count - 1}
-        </span>
-      ) : null}
-      {ghost.action ? (
-        <span className="inline-flex h-5 shrink-0 items-center gap-1 rounded-sm border border-primary/40 bg-primary/10 px-1.5 text-2xs font-medium text-primary">
-          <LayersIcon aria-hidden className="size-3" />
-          {ghost.action}
         </span>
       ) : null}
     </div>,

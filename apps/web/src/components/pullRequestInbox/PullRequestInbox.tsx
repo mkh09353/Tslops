@@ -13,14 +13,14 @@ import {
   CircleDotIcon,
   ExternalLinkIcon,
   MessageSquareIcon,
-  SparklesIcon,
   XIcon,
 } from "lucide-react";
-import { memo, useCallback, useMemo, useState } from "react";
+import { part, plural, T, useGT } from "gt-react";
+import { memo, useState } from "react";
 
 import { isElectron } from "~/env";
 import { cn, newMessageId } from "~/lib/utils";
-import { useProjects, useThreadShells } from "~/state/entities";
+import { useProjects, useQuietThreadShells } from "~/state/entities";
 import { usePrimaryEnvironmentId } from "~/state/environments";
 import { pullRequestEnvironment } from "~/state/pullRequests";
 import { useEnvironmentQuery } from "~/state/query";
@@ -61,100 +61,103 @@ interface InboxRow {
 
 /** Sends the feedback prompt to a pull request's thread, queued behind any running turn. */
 function useAddressFeedback() {
+  const gt = useGT();
   const startTurn = useOrchestrationCommand(threadEnvironment.startTurn, { reportFailure: false });
-  return useCallback(
-    async (row: InboxRow, verdicts: Verdicts): Promise<boolean> => {
-      if (row.owner === null) return false;
-      const result = await startTurn({
-        environmentId: row.owner.environmentId,
-        input: {
-          threadId: row.owner.id,
-          message: {
-            messageId: newMessageId(),
-            role: "user",
-            text: buildAddressFeedbackPrompt(row.entry, row.attention, verdicts),
-            attachments: [],
-          },
-          runtimeMode: row.owner.runtimeMode,
-          interactionMode: row.owner.interactionMode,
-          dispatchMode: "queue",
+  return async (row: InboxRow, verdicts: Verdicts): Promise<boolean> => {
+    if (row.owner === null) return false;
+    const result = await startTurn({
+      environmentId: row.owner.environmentId,
+      input: {
+        threadId: row.owner.id,
+        message: {
+          messageId: newMessageId(),
+          role: "user",
+          text: buildAddressFeedbackPrompt(row.entry, row.attention, verdicts),
+          attachments: [],
         },
+        runtimeMode: row.owner.runtimeMode,
+        interactionMode: row.owner.interactionMode,
+        dispatchMode: "queue",
+      },
+    });
+    if (result._tag === "Failure") {
+      const error = squashAtomCommandFailure(result);
+      toastManager.add({
+        type: "error",
+        title: gt`Could not send #${{ number: row.entry.number }} to its thread`,
+        description: error instanceof Error ? error.message : String(error),
       });
-      if (result._tag === "Failure") {
-        const error = squashAtomCommandFailure(result);
-        toastManager.add({
-          type: "error",
-          title: `Could not send #${row.entry.number} to its thread`,
-          description: error instanceof Error ? error.message : String(error),
-        });
-        return false;
-      }
-      return true;
-    },
-    [startTurn],
-  );
+      return false;
+    }
+    return true;
+  };
 }
 
 export function PullRequestInbox() {
+  const gt = useGT();
   const environmentId = usePrimaryEnvironmentId();
   const inbox = useEnvironmentQuery(
     environmentId === null ? null : pullRequestEnvironment.inbox({ environmentId, input: {} }),
   );
-  const shells = useThreadShells();
+  const shells = useQuietThreadShells();
   const [filter, setFilter] = useState<InboxFilter>("all");
 
-  const rows = useMemo((): ReadonlyArray<InboxRow> => {
-    const data = inbox.data;
-    if (data === null) return [];
-    return data.entries.map((entry) => ({
-      entry,
-      attention: inboxAttention(entry, data.viewer),
-      owner: linkedThreadsForPullRequest(entry, shells)[0] ?? null,
-    }));
-  }, [inbox.data, shells]);
+  const data = inbox.data;
+  const rows: ReadonlyArray<InboxRow> =
+    data === null
+      ? []
+      : data.entries.map((entry) => ({
+          entry,
+          attention: inboxAttention(entry, data.viewer),
+          owner: linkedThreadsForPullRequest(entry, shells)[0] ?? null,
+        }));
   const visible = filter === "all" ? rows : rows.filter((row) => row.attention.actionable);
-  const groups = useMemo(() => {
-    const byUrl = new Map(visible.map((row) => [row.entry.url, row]));
-    return groupInboxByRepository(visible.map((row) => row.entry)).map((group) => ({
-      repository: group.repository,
-      rows: group.entries.map((entry) => byUrl.get(entry.url)!),
-    }));
-  }, [visible]);
+  const byUrl = new Map(visible.map((row) => [row.entry.url, row]));
+  const groups = groupInboxByRepository(visible.map((row) => row.entry)).map((group) => ({
+    repository: group.repository,
+    rows: group.entries.map((entry) => byUrl.get(entry.url)!),
+  }));
   const attentionCount = rows.filter((row) => row.attention.actionable).length;
 
   return (
     <SidebarInset className="h-dvh min-h-0 overflow-hidden overscroll-y-none">
       <WorkspacePageHeader electron={isElectron} className="bg-background">
-        <h1 className="truncate font-medium text-sm">My pull requests</h1>
+        <h1 className="truncate font-medium text-sm">
+          <T>My pull requests</T>
+        </h1>
         {inbox.data ? (
           <span className="truncate text-muted-foreground text-xs">
-            {rows.length} open · {attentionCount} need attention
-            {inbox.data.truncated ? " · showing the 50 most recent" : ""}
+            {gt`${{ openCount: rows.length }} open · ${{ attentionCount }} need attention`}
+            {inbox.data.truncated ? ` · ${gt`showing the 50 most recent`}` : ""}
           </span>
         ) : null}
         <div className="ms-auto flex items-center gap-1.5 [-webkit-app-region:no-drag]">
           <ToggleGroup
-            aria-label="Filter pull requests"
+            aria-label={gt`Filter pull requests`}
             value={[filter]}
             onValueChange={(next) => {
               const value = next[0];
               if (value === "all" || value === "attention") setFilter(value);
             }}
           >
-            <ToggleGroupItem value="all">All</ToggleGroupItem>
-            <ToggleGroupItem value="attention">Needs attention</ToggleGroupItem>
+            <ToggleGroupItem value="all">
+              <T context="filter showing every pull request">All</T>
+            </ToggleGroupItem>
+            <ToggleGroupItem value="attention">
+              <T>Needs attention</T>
+            </ToggleGroupItem>
           </ToggleGroup>
           <Button
             variant="ghost-muted"
             size="xs"
             render={<Link to="/pull-requests" search={readPullRequestListPreferences()} />}
           >
-            Browse all
+            <T>Browse all</T>
           </Button>
           <Button
             variant="ghost-muted"
             size="icon-xs"
-            aria-label="Refresh"
+            aria-label={gt({ context: "verb, reloads the list" })`Refresh`}
             disabled={inbox.isPending}
             onClick={() => inbox.refresh()}
           >
@@ -162,13 +165,15 @@ export function PullRequestInbox() {
           </Button>
         </div>
       </WorkspacePageHeader>
-      <div className="min-h-0 flex-1 overflow-y-auto">
+      <div className="min-h-0 flex-1 overflow-y-auto scrollbar-gutter-both">
         <div className="mx-auto flex max-w-5xl flex-col gap-6 px-(--workspace-gutter-start) pt-2 pb-12">
           {inbox.data === null ? (
             inbox.error !== null ? (
               <Empty>
                 <EmptyHeader>
-                  <EmptyTitle>Could not load your pull requests</EmptyTitle>
+                  <EmptyTitle>
+                    <T>Could not load your pull requests</T>
+                  </EmptyTitle>
                   <EmptyDescription>{inbox.error}</EmptyDescription>
                 </EmptyHeader>
               </Empty>
@@ -181,12 +186,12 @@ export function PullRequestInbox() {
             <Empty>
               <EmptyHeader>
                 <EmptyTitle>
-                  {filter === "attention" ? "Nothing needs you" : "No open pull requests"}
+                  {filter === "attention" ? gt`Nothing needs you` : gt`No open pull requests`}
                 </EmptyTitle>
                 <EmptyDescription>
                   {filter === "attention"
-                    ? "No unresolved comments, conflicts, or failing checks."
-                    : "Pull requests you open on GitHub show up here."}
+                    ? gt`No unresolved comments, conflicts, or failing checks.`
+                    : gt`Pull requests you open on GitHub show up here.`}
                 </EmptyDescription>
               </EmptyHeader>
             </Empty>
@@ -215,6 +220,7 @@ function RepositorySection({
   rows: ReadonlyArray<InboxRow>;
   environmentId: EnvironmentId | null;
 }) {
+  const gt = useGT();
   const addressFeedback = useAddressFeedback();
   const [sending, setSending] = useState(false);
   const sendable = rows.filter((row) => row.attention.actionable && row.owner !== null);
@@ -226,7 +232,13 @@ function RepositorySection({
     if (count > 0) {
       toastManager.add({
         type: "success",
-        title: `Sent ${count} pull request${count === 1 ? "" : "s"} back to their threads`,
+        title: gt`Sent ${plural(
+          { count },
+          {
+            one: part`${{ count }} pull request`,
+            other: part`${{ count }} pull requests`,
+          },
+        )} back to their threads`,
       });
     }
   };
@@ -243,8 +255,8 @@ function RepositorySection({
             disabled={sending}
             onClick={() => void addressAll()}
           >
-            {sending ? <Spinner /> : <SparklesIcon />}
-            Address all ({sendable.length})
+            {sending ? <Spinner /> : <BotIcon />}
+            {gt`Address all (${{ count: sendable.length }})`}
           </Button>
         ) : null}
       </div>
@@ -264,6 +276,7 @@ const InboxRowItem = memo(function InboxRowItem({
   row: InboxRow;
   environmentId: EnvironmentId | null;
 }) {
+  const gt = useGT();
   const { entry, attention, owner } = row;
   const navigate = useNavigate();
   const addressFeedback = useAddressFeedback();
@@ -280,9 +293,9 @@ const InboxRowItem = memo(function InboxRowItem({
     if (sent && owner !== null) {
       toastManager.add({
         type: "success",
-        title: `Sent #${entry.number} to "${owner.title}"`,
+        title: gt`Sent #${{ number: entry.number }} to "${{ title: owner.title }}"`,
         actionProps: {
-          children: "Open thread",
+          children: gt`Open thread`,
           onClick: () =>
             void navigate({
               to: "/$environmentId/$threadId",
@@ -295,9 +308,9 @@ const InboxRowItem = memo(function InboxRowItem({
 
   const addressDisabledReason =
     owner === null
-      ? "No T3 thread is linked to this pull request."
+      ? gt`No T3 thread is linked to this pull request.`
       : !attention.actionable
-        ? "Nothing to address."
+        ? gt`Nothing to address.`
         : null;
 
   return (
@@ -323,7 +336,11 @@ const InboxRowItem = memo(function InboxRowItem({
             <span className="shrink-0 text-muted-foreground text-xs">#{entry.number}</span>
           </div>
           <div className="flex flex-wrap items-center gap-1">
-            {entry.isDraft ? <Badge variant="outline">Draft</Badge> : null}
+            {entry.isDraft ? (
+              <Badge variant="outline">
+                <T context="pull request state">Draft</T>
+              </Badge>
+            ) : null}
             {readyLabels.map((label) => (
               <Badge key={label.name} variant="success">
                 {label.name}
@@ -332,7 +349,7 @@ const InboxRowItem = memo(function InboxRowItem({
             {attention.conflicting ? (
               <Badge variant="error">
                 <PullRequestGlyph.conflicting />
-                Conflicts
+                <T context="pull request has merge conflicts">Conflicts</T>
               </Badge>
             ) : null}
             <ChecksBadge state={entry.checksState} />
@@ -343,27 +360,31 @@ const InboxRowItem = memo(function InboxRowItem({
                 render={<button type="button" onClick={() => setExpanded((open) => !open)} />}
               >
                 <MessageSquareIcon />
-                {attention.unresolved.length} unresolved
+                {gt`${{ count: attention.unresolved.length }} unresolved`}
                 {attention.awaitingReply > 0 &&
                 attention.awaitingReply < attention.unresolved.length
-                  ? ` · ${attention.awaitingReply} awaiting reply`
+                  ? ` · ${gt`${{ count: attention.awaitingReply }} awaiting reply`}`
                   : ""}
                 {entry.reviewThreadsTruncated ? "+" : ""}
               </Badge>
             ) : resolvedCount > 0 ? (
               <Badge variant="outline">
                 <CheckIcon />
-                {resolvedCount} resolved
+                {gt`${{ count: resolvedCount }} resolved`}
               </Badge>
             ) : null}
           </div>
           <div className="flex min-w-0 items-center gap-1.5 text-muted-foreground text-xs">
             <span className="truncate font-mono">{entry.headBranch}</span>
             <span aria-hidden>·</span>
-            <span className="shrink-0">updated {formatRelativeTimeLabel(entry.updatedAt)}</span>
+            <span className="shrink-0">
+              {gt`updated ${{ time: formatRelativeTimeLabel(entry.updatedAt) }}`}
+            </span>
             <span aria-hidden>·</span>
             {owner === null ? (
-              <span className="shrink-0 text-muted-foreground/60">no linked thread</span>
+              <span className="shrink-0 text-muted-foreground/60">
+                <T>no linked thread</T>
+              </span>
             ) : (
               <Link
                 to="/$environmentId/$threadId"
@@ -380,7 +401,7 @@ const InboxRowItem = memo(function InboxRowItem({
             <Button
               variant="ghost-muted"
               size="icon-xs"
-              aria-label={expanded ? "Hide comments" : "Show comments"}
+              aria-label={expanded ? gt`Hide comments` : gt`Show comments`}
               aria-expanded={expanded}
               onClick={() => setExpanded((open) => !open)}
             >
@@ -398,12 +419,12 @@ const InboxRowItem = memo(function InboxRowItem({
                 />
               }
             >
-              {sending ? <Spinner /> : <SparklesIcon />}
-              Address
+              {sending ? <Spinner /> : <BotIcon />}
+              <T context="verb, asks the agent to address review feedback">Address</T>
             </TooltipTrigger>
             <TooltipPopup>
               {addressDisabledReason ??
-                `Queue a message in "${owner?.title}" to fix, reply to, and resolve this feedback, then push.`}
+                gt`Queue a message in "${{ title: owner?.title }}" to fix, reply to, and resolve this feedback, then push.`}
             </TooltipPopup>
           </Tooltip>
         </div>
@@ -434,21 +455,21 @@ function ChecksBadge({ state }: { state: PullRequestInboxEntry["checksState"] })
       return (
         <Badge variant="error">
           <XIcon />
-          Checks failing
+          <T>Checks failing</T>
         </Badge>
       );
     case "pending":
       return (
         <Badge variant="warning">
           <CircleDotIcon />
-          Checks running
+          <T>Checks running</T>
         </Badge>
       );
     case "passing":
       return (
         <Badge variant="success">
           <CheckIcon />
-          Checks pass
+          <T>Checks pass</T>
         </Badge>
       );
     case null:
@@ -459,11 +480,23 @@ function ChecksBadge({ state }: { state: PullRequestInboxEntry["checksState"] })
 function ReviewBadge({ decision }: { decision: PullRequestInboxEntry["reviewDecision"] }) {
   switch (decision) {
     case "approved":
-      return <Badge variant="success">Approved</Badge>;
+      return (
+        <Badge variant="success">
+          <T context="pull request review state">Approved</T>
+        </Badge>
+      );
     case "changes-requested":
-      return <Badge variant="error">Changes requested</Badge>;
+      return (
+        <Badge variant="error">
+          <T>Changes requested</T>
+        </Badge>
+      );
     case "review-required":
-      return <Badge variant="outline">Review required</Badge>;
+      return (
+        <Badge variant="outline">
+          <T>Review required</T>
+        </Badge>
+      );
     case null:
       return null;
   }
@@ -482,6 +515,7 @@ function ReviewThreadList({
   environmentId: EnvironmentId | null;
   owner: EnvironmentThreadShell | null;
 }) {
+  const gt = useGT();
   const projects = useProjects();
   // Private GitHub images in a remark load through a checkout's credentials.
   const cwd =
@@ -501,17 +535,23 @@ function ReviewThreadList({
           <li key={thread.id} className="rounded-md border border-border bg-background">
             <div className="flex items-center gap-2 border-border border-b px-2.5 py-1.5 text-xs">
               {first?.author?.isBot ? <BotIcon className="size-3.5 text-muted-foreground" /> : null}
-              <span className="font-medium">{first?.author?.login ?? "unknown"}</span>
+              <span className="font-medium">
+                {first?.author?.login ?? gt({ context: "missing comment author" })`unknown`}
+              </span>
               <span className="truncate font-mono text-muted-foreground">
                 {thread.line === null ? thread.path : `${thread.path}:${thread.line}`}
               </span>
-              {thread.isOutdated ? <Badge variant="outline">Outdated</Badge> : null}
+              {thread.isOutdated ? (
+                <Badge variant="outline">
+                  <T context="review comment on code that has since changed">Outdated</T>
+                </Badge>
+              ) : null}
               {first?.url ? (
                 <a
                   href={first.url}
                   target="_blank"
                   rel="noreferrer"
-                  aria-label="Open on GitHub"
+                  aria-label={gt`Open on GitHub`}
                   className="ms-auto text-muted-foreground hover:text-foreground"
                 >
                   <ExternalLinkIcon className="size-3.5" />
@@ -530,15 +570,26 @@ function ReviewThreadList({
               )}
               {replies.length > 0 ? (
                 <p className="mt-2 text-muted-foreground text-xs">
-                  {replies.length} repl{replies.length === 1 ? "y" : "ies"} · last by{" "}
-                  {replies.at(-1)?.author?.login ?? "unknown"}
+                  {gt`${plural(
+                    { count: replies.length },
+                    {
+                      one: part`${{ count: replies.length }} reply`,
+                      other: part`${{ count: replies.length }} replies`,
+                    },
+                  )} · last by ${{
+                    login:
+                      replies.at(-1)?.author?.login ??
+                      gt({ context: "missing comment author" })`unknown`,
+                  }}`}
                 </p>
               ) : null}
             </div>
             <div className="flex items-center gap-2 border-border border-t px-2.5 py-1.5">
-              <span className="text-muted-foreground text-xs">Your call</span>
+              <span className="text-muted-foreground text-xs">
+                <T>Your call</T>
+              </span>
               <ToggleGroup
-                aria-label="What the agent should do with this comment"
+                aria-label={gt`What the agent should do with this comment`}
                 value={[verdict]}
                 onValueChange={(next) => {
                   const value = next[0];
@@ -546,9 +597,15 @@ function ReviewThreadList({
                   else if (value === "auto") onVerdict(thread.id, null);
                 }}
               >
-                <ToggleGroupItem value="auto">Agent decides</ToggleGroupItem>
-                <ToggleGroupItem value="fix">Fix it</ToggleGroupItem>
-                <ToggleGroupItem value="decline">Push back</ToggleGroupItem>
+                <ToggleGroupItem value="auto">
+                  <T>Agent decides</T>
+                </ToggleGroupItem>
+                <ToggleGroupItem value="fix">
+                  <T>Fix it</T>
+                </ToggleGroupItem>
+                <ToggleGroupItem value="decline">
+                  <T>Push back</T>
+                </ToggleGroupItem>
               </ToggleGroup>
             </div>
           </li>

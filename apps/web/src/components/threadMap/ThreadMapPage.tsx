@@ -1,8 +1,9 @@
 import { scopeProjectRef, scopeThreadRef } from "@t3tools/client-runtime/environment";
+import { filterVisibleThreadListThreads } from "@t3tools/client-runtime/state/thread-list";
 import { resolveThreadPullRequestBadge } from "@t3tools/client-runtime/thread-pull-requests";
 import { useNavigate } from "@tanstack/react-router";
 import { part, plural, T, useGT, useMessages } from "gt-react";
-import { ArrowLeftIcon, ArrowUpIcon, PlusIcon, SparklesIcon } from "lucide-react";
+import { ArrowLeftIcon, ArrowUpIcon, BotIcon, PlusIcon } from "lucide-react";
 import { useState, type FormEvent } from "react";
 
 import { useComposerDraftStore } from "~/composerDraftStore";
@@ -15,8 +16,6 @@ import { useDelegatedUnderParent, useQuietThreadShells } from "~/state/entities"
 import { useOlderSettledShelf, useOlderSettledShelfGrowth } from "~/state/olderSettledShelf";
 import { buildThreadRouteParams } from "~/threadRoutes";
 import { formatRelativeTimeLabel } from "~/timestampFormat";
-import { useUiStateStore } from "~/uiStateStore";
-import { filterSidebarV2VisibleThreads } from "../Sidebar.logic";
 import { ChangeRequestStatusIcon } from "../ThreadStatusIndicators";
 import { Badge } from "../ui/badge";
 import { Button } from "../ui/button";
@@ -45,7 +44,7 @@ const SETTLED_PREVIEW_SIZE = 8;
 /** Settled threads the map reads in; older ones stay on the server until asked for. */
 const MAP_SETTLED_COUNT = 400;
 
-/** Which thread answers for each area, remembered per browser until collections carry it. */
+/** Which thread answers for each area, remembered per browser. */
 function readOrchestrators(): Record<string, string> {
   try {
     const parsed: unknown = JSON.parse(localStorage.getItem(ORCHESTRATORS_STORAGE_KEY) ?? "{}");
@@ -111,7 +110,7 @@ export function ThreadMapPage() {
   const [queryInput, setQueryInput] = useState("");
   const query = queryInput.trim().toLowerCase();
 
-  const visibleThreads = filterSidebarV2VisibleThreads(allThreads, null, delegatedUnderParent);
+  const visibleThreads = filterVisibleThreadListThreads(allThreads, { delegatedUnderParent });
   const environmentIds = [...new Set(allThreads.map((thread) => thread.environmentId))].toSorted();
   const olderSettledShelf = useOlderSettledShelf({
     scopes: environmentIds.map((environmentId) => ({ environmentId, projectIds: null })),
@@ -128,7 +127,7 @@ export function ThreadMapPage() {
   const areas = buildMapAreas(
     visibleThreads,
     allThreads,
-    gt({ context: "threads that are in no collection" })`Unsorted`,
+    gt({ context: "threads that are in no thread group" })`Ungrouped`,
   );
   const threadCount = visibleThreads.length;
   const areaCount = areas.length;
@@ -160,9 +159,10 @@ export function ThreadMapPage() {
       ? scopeProjectRef(latest.shell.environmentId, latest.shell.projectId)
       : defaultProjectRef;
     if (!projectRef) return Promise.resolve(null);
-    // The composer files a new thread under the collection the sidebar is narrowed to.
-    if (area.collection !== null) useUiStateStore.getState().setSidebarCollectionScopeKey(area.key);
-    return handleNewThread(projectRef, prompt === undefined ? undefined : { prompt });
+    return handleNewThread(projectRef, {
+      ...(prompt === undefined ? {} : { prompt }),
+      ...(area.group === null ? {} : { group: area.group }),
+    });
   };
 
   const askOrchestrator = async (area: MapArea, question: string) => {
@@ -214,7 +214,7 @@ export function ThreadMapPage() {
               <T>No threads yet</T>
             </EmptyTitle>
             <EmptyDescription>
-              <T>Threads show up here grouped by collection once you start some.</T>
+              <T>Threads show up here, sorted by thread group, once you start some.</T>
             </EmptyDescription>
           </EmptyHeader>
         </Empty>
@@ -587,14 +587,14 @@ function AreaPanel({
               {facts.length > 0 ? facts.join(" · ") : gt`Nothing has moved here lately.`}
             </span>
           </p>
-          {area.collection === null ? (
+          {area.group === null ? (
             <p className="text-muted-foreground text-xs">
-              <T>These threads are in no collection yet, so no orchestrator answers for them.</T>
+              <T>These threads are in no thread group, so no orchestrator answers for them.</T>
             </p>
           ) : (
             <div>
               <Button size="sm" onClick={() => onAsk(DEFAULT_ORCHESTRATOR_QUESTION)}>
-                <SparklesIcon />
+                <BotIcon />
                 <T>Ask where we stand</T>
               </Button>
             </div>
@@ -636,7 +636,7 @@ function AreaPanel({
           </section>
         ) : null}
       </div>
-      {area.collection === null ? null : (
+      {area.group === null ? null : (
         <form className="flex shrink-0 items-center gap-1.5 border-t p-2.5" onSubmit={submit}>
           <Input
             aria-label={gt`Ask the orchestrator`}

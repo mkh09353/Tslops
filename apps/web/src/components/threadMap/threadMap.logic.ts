@@ -1,9 +1,10 @@
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/models";
+import { resolveThreadListStatus } from "@t3tools/client-runtime/state/thread-status";
+import type { ThreadGroup } from "@t3tools/contracts";
 
 import { PROJECT_ICON_COLORS } from "~/projectIconColors";
-import { resolveSidebarThreadStatus } from "../Sidebar.logic";
 
-/** Threads no collection has claimed yet share one neutral cluster. */
+/** Threads in no group share one neutral cluster. */
 const UNSORTED_AREA_KEY = "unsorted";
 
 const AREA_COLOR_ORDER = [
@@ -40,9 +41,9 @@ export interface MapThread {
 }
 
 export interface MapArea {
-  /** `${environmentId}:${collectionId}`, the same key the sidebar uses for a collection. */
+  /** `group:${groupId}`. A group spans environments, so its id alone names it. */
   readonly key: string;
-  readonly collection: { readonly id: string; readonly title: string } | null;
+  readonly group: ThreadGroup | null;
   readonly title: string;
   readonly colorClassName: string;
   readonly threads: ReadonlyArray<MapThread>;
@@ -55,8 +56,9 @@ function mapThreadKey(thread: Pick<EnvironmentThreadShell, "environmentId" | "id
 }
 
 function resolveAttention(thread: EnvironmentThreadShell): MapAttention {
-  const status = resolveSidebarThreadStatus(thread);
-  if (status === "approval" || status === "input" || status === "request") return "needs";
+  const status = resolveThreadListStatus(thread);
+  if (status === "approval" || status === "input" || status === "action" || status === "request")
+    return "needs";
   if (status === "failed" || status === "limited") return "failed";
   if (status === "working") return "working";
   return null;
@@ -78,13 +80,13 @@ function compareMapThreads(left: MapThread, right: MapThread) {
 }
 
 /**
- * Groups the visible threads into areas, one per collection, and counts the
+ * Sorts the visible threads into areas, one per thread group, and counts the
  * subagent threads under each from the full shell list.
  */
 export function buildMapAreas(
   visibleThreads: ReadonlyArray<EnvironmentThreadShell>,
   allThreads: ReadonlyArray<EnvironmentThreadShell>,
-  /** Name of the area for threads in no collection, in the language on screen. */
+  /** Name of the area for threads in no group, in the language on screen. */
   unsortedTitle: string,
 ): MapArea[] {
   const subagentCounts = new Map<string, number>();
@@ -98,12 +100,11 @@ export function buildMapAreas(
 
   const groups = new Map<
     string,
-    { collection: MapArea["collection"]; latestAt: string; threads: MapThread[] }
+    { group: MapArea["group"]; latestAt: string; threads: MapThread[] }
   >();
   for (const shell of visibleThreads) {
-    const collection = shell.collection ?? null;
-    const areaKey =
-      collection === null ? UNSORTED_AREA_KEY : `${shell.environmentId}:${collection.id}`;
+    const group = shell.group ?? null;
+    const areaKey = group === null ? UNSORTED_AREA_KEY : `group:${group.id}`;
     const key = mapThreadKey(shell);
     const thread: MapThread = {
       key,
@@ -113,16 +114,16 @@ export function buildMapAreas(
       attention: resolveAttention(shell),
       subagents: subagentCounts.get(key) ?? 0,
     };
-    const group = groups.get(areaKey);
-    if (!group) {
-      groups.set(areaKey, { collection, latestAt: shell.updatedAt, threads: [thread] });
+    const area = groups.get(areaKey);
+    if (!area) {
+      groups.set(areaKey, { group, latestAt: shell.updatedAt, threads: [thread] });
       continue;
     }
-    group.threads.push(thread);
-    // A rename reaches members one at a time, so the newest member's title wins.
-    if (collection !== null && shell.updatedAt > group.latestAt) {
-      group.collection = collection;
-      group.latestAt = shell.updatedAt;
+    area.threads.push(thread);
+    // A rename reaches members one at a time, so the newest member's name wins.
+    if (group !== null && shell.updatedAt > area.latestAt) {
+      area.group = group;
+      area.latestAt = shell.updatedAt;
     }
   }
 
@@ -130,7 +131,7 @@ export function buildMapAreas(
     if (leftKey === UNSORTED_AREA_KEY) return 1;
     if (rightKey === UNSORTED_AREA_KEY) return -1;
     return (
-      (left.collection?.title ?? "").localeCompare(right.collection?.title ?? "") ||
+      (left.group?.name ?? "").localeCompare(right.group?.name ?? "") ||
       leftKey.localeCompare(rightKey)
     );
   });
@@ -145,8 +146,8 @@ export function buildMapAreas(
     const threads = group.threads.toSorted(compareMapThreads);
     return {
       key,
-      collection: group.collection,
-      title: group.collection?.title ?? unsortedTitle,
+      group: group.group,
+      title: group.group?.name ?? unsortedTitle,
       colorClassName,
       threads,
       openCount: threads.filter((thread) => thread.open).length,
@@ -198,7 +199,7 @@ export function layoutThreadMap(
   const fit = Math.min(cellWidth - 28, cellHeight - LABEL_SPACE - 18) / 2;
   const spacingFor = (threadCount: number) =>
     Math.max(3, Math.min(9, fit / (Math.sqrt(threadCount + HUB_SLOTS) + 1.4)));
-  // Collections share one density so a bigger cluster means more threads. The unsorted
+  // Groups share one density so a bigger cluster means more threads. The unsorted
   // pile is often far larger, so it packs to its own cell instead of shrinking the rest.
   const sortedSizes = areas
     .filter((area) => area.key !== UNSORTED_AREA_KEY)
@@ -331,10 +332,10 @@ export function resolveRecentBucket(updatedAt: string, nowMs: number): RecentBuc
 
 /** The first message of an area's orchestrator thread: where to look, then the question. */
 export function buildOrchestratorPrompt(area: MapArea, question: string) {
-  if (area.collection === null) return question;
+  if (area.group === null) return question;
   return [
-    `You are the orchestrator for the "${area.title}" area. Its ${area.threads.length} threads are in the T3 collection "${area.collection.title}" (id ${area.collection.id}).`,
-    "List them with t3_thread_list using that collectionId, read the ones that matter with t3_thread_read, and answer from what they say. When a thread should continue, send it a message with t3_thread_send instead of redoing its work here.",
+    `You are the orchestrator for the "${area.title}" area. Its ${area.threads.length} threads are in the T3 thread group "${area.group.name}" (id ${area.group.id}).`,
+    "Find them with t3_thread_list (allProjects: true) by that group id, read the ones that matter with t3_thread_read, and answer from what they say. When a thread should continue, send it a message with t3_thread_send instead of redoing its work here.",
     "",
     question,
   ].join("\n");

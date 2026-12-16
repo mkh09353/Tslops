@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off
+// oxlint-disable effecttsgo/node-builtin-import -- walks folders with readdir file types, which Effect FileSystem does not expose.
 import * as NodeFSP from "node:fs/promises";
 
 import type { FilesystemSearchDirectoriesEntry } from "@t3tools/contracts";
@@ -110,15 +110,9 @@ const listFolder = (directory: string) =>
   );
 
 /**
- * Typo-tolerant folder search for the add-project picker.
- *
- * Each search root is walked once for folder names only, which stays small
- * (tens of thousands of short paths) where an index of every file under `~`
- * would hold hundreds of thousands. The walk does not descend into git
- * repositories, since folders inside a project are not projects to add, and it
- * skips app bundles, which can take minutes to list from iCloud. Searches see
- * folders as soon as the walk finds them, and a stale list is rewalked in the
- * background while the old one keeps answering.
+ * Folder names only, never every file: an index of all of `~` is too large. The walk skips git
+ * repositories (folders inside a project are not projects) and app bundles (iCloud can take
+ * minutes to list them). A stale list rewalks in the background while the old one answers.
  */
 export const make = Effect.gen(function* () {
   const path = yield* Path.Path;
