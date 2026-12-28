@@ -1,10 +1,10 @@
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/models";
 import { squashAtomCommandFailure } from "@t3tools/client-runtime/state/runtime";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import type {
-  EnvironmentId,
   PullRequestInboxEntry,
   PullRequestReviewThread,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/pullRequest";
 import { Link, useNavigate } from "@tanstack/react-router";
 import {
   BotIcon,
@@ -15,7 +15,7 @@ import {
   MessageSquareIcon,
   XIcon,
 } from "lucide-react";
-import { part, plural, T, useGT } from "gt-react";
+import { part, plural, T, useGT, useMessages } from "gt-react";
 import { memo, useState } from "react";
 
 import { isElectron } from "~/env";
@@ -26,7 +26,7 @@ import { pullRequestEnvironment } from "~/state/pullRequests";
 import { useEnvironmentQuery } from "~/state/query";
 import { threadEnvironment } from "~/state/threads";
 import { useOrchestrationCommand } from "~/state/use-orchestration-command";
-import { formatRelativeTimeLabel } from "~/timestampFormat";
+import { formatRelativeTimeLabel } from "@t3tools/client-runtime/relative-time";
 import { PullRequestMarkdown } from "../pullRequest/PullRequestMarkdown";
 import { readPullRequestListPreferences } from "../pullRequest/pullRequestListPreferences";
 import { PullRequestGlyph } from "../pullRequest/pullRequestIcons";
@@ -277,6 +277,7 @@ const InboxRowItem = memo(function InboxRowItem({
   environmentId: EnvironmentId | null;
 }) {
   const gt = useGT();
+  const messages = useMessages();
   const { entry, attention, owner } = row;
   const navigate = useNavigate();
   const addressFeedback = useAddressFeedback();
@@ -378,7 +379,7 @@ const InboxRowItem = memo(function InboxRowItem({
             <span className="truncate font-mono">{entry.headBranch}</span>
             <span aria-hidden>·</span>
             <span className="shrink-0">
-              {gt`updated ${{ time: formatRelativeTimeLabel(entry.updatedAt) }}`}
+              {gt`updated ${{ time: formatRelativeTimeLabel(entry.updatedAt, messages) }}`}
             </span>
             <span aria-hidden>·</span>
             {owner === null ? (

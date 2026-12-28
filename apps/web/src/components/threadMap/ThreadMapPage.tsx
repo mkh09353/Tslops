@@ -15,7 +15,7 @@ import { cn } from "~/lib/utils";
 import { useDelegatedUnderParent, useQuietThreadShells } from "~/state/entities";
 import { useOlderSettledShelf, useOlderSettledShelfGrowth } from "~/state/olderSettledShelf";
 import { buildThreadRouteParams } from "~/threadRoutes";
-import { formatRelativeTimeLabel } from "~/timestampFormat";
+import { formatRelativeTimeLabel } from "@t3tools/client-runtime/relative-time";
 import { ChangeRequestStatusIcon } from "../ThreadStatusIndicators";
 import { Badge } from "../ui/badge";
 import { Button } from "../ui/button";
@@ -79,7 +79,7 @@ function pullRequestCountLabel(count: number, gt: GT) {
 }
 
 function describeMapThread(thread: MapThread, nowMs: number, gt: GT, m: MessageResolver) {
-  const updated = formatRelativeTimeLabel(thread.shell.updatedAt, nowMs, m);
+  const updated = formatRelativeTimeLabel(thread.shell.updatedAt, m, nowMs);
   const parts = [
     thread.open
       ? gt({
@@ -342,7 +342,7 @@ function MapThreadRow({
         </span>
       ) : null}
       <span className="shrink-0 text-secondary-label text-xs tabular-nums">
-        {formatRelativeTimeLabel(thread.shell.updatedAt, nowMs, m)}
+        {formatRelativeTimeLabel(thread.shell.updatedAt, m, nowMs)}
       </span>
     </button>
   );

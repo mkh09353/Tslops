@@ -1,7 +1,7 @@
 // oxlint-disable effecttsgo/node-builtin-import -- walks folders with readdir file types, which Effect FileSystem does not expose.
 import * as NodeFSP from "node:fs/promises";
 
-import type { FilesystemSearchDirectoriesEntry } from "@t3tools/contracts";
+import type { FilesystemSearchDirectoriesEntry } from "@t3tools/contracts/filesystem";
 import * as Clock from "effect/Clock";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
