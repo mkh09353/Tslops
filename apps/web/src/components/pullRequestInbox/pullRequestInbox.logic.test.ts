@@ -169,8 +169,10 @@ describe("buildAddressFeedbackPrompt", () => {
       pullRequest,
       inboxAttention(pullRequest, "max"),
       new Map([["b", "decline"]]),
+      "  Keep the old API working.  ",
     );
     expect(prompt).toContain("https://github.com/acme/web/pull/7");
+    expect(prompt).toContain("follow them:\n\nKeep the old API working.\n");
     expect(prompt).toContain("2 unresolved review comments");
     expect(prompt).toContain('Push back: src/a.ts:4 (greptile-apps): "Rename this"');
     expect(prompt).not.toContain("Fix: ");
@@ -191,5 +193,19 @@ describe("buildAddressFeedbackPrompt", () => {
     expect(prompt).toContain("Reply on the PR");
     expect(prompt).toContain("gh pr edit 7 --add-reviewer");
     expect(prompt).not.toContain("resolve it");
+  });
+
+  it("sends only the note when there is nothing to address", () => {
+    const pullRequest = entry({ reviewThreads: [thread("a", true, "max")] });
+    expect(
+      buildAddressFeedbackPrompt(
+        pullRequest,
+        inboxAttention(pullRequest, "max"),
+        new Map(),
+        "Sync this with staging.",
+      ),
+    ).toBe(
+      "About https://github.com/acme/web/pull/7 (acme/web#7, branch `feat/inbox`):\n\nSync this with staging.",
+    );
   });
 });

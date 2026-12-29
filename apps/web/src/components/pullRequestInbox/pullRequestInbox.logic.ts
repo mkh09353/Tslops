@@ -117,17 +117,28 @@ function threadExcerpt(thread: PullRequestReviewThread): string {
 
 /**
  * The message sent to the thread that owns a pull request. The agent judges each comment unless
- * the user already did; their calls are listed so it does not second-guess them.
+ * the user already did; their calls are listed so it does not second-guess them. The user's note
+ * leads and outranks the defaults; with nothing to address, the note is the whole request.
  */
 export function buildAddressFeedbackPrompt(
   entry: PullRequestInboxEntry,
   attention: InboxAttention,
   verdicts: ReadonlyMap<string, ReviewThreadVerdict>,
+  note = "",
 ): string {
-  const lines = [
-    `Address the open feedback on ${entry.url} (${entry.repository}#${entry.number}, branch \`${entry.headBranch}\`).`,
-    "",
-  ];
+  const instructions = note.trim();
+  const pullRequest = `${entry.url} (${entry.repository}#${entry.number}, branch \`${entry.headBranch}\`)`;
+  // oxlint-disable-next-line t3code/no-untranslated-copy -- prompt sent to the agent, not UI copy
+  if (!attention.actionable) return `About ${pullRequest}:\n\n${instructions}`;
+  const lines = [`Address the open feedback on ${pullRequest}.`, ""];
+  if (instructions !== "") {
+    lines.push(
+      "My instructions come first. Where they conflict with anything below, follow them:",
+      "",
+      instructions,
+      "",
+    );
+  }
   const threads = attention.unresolved.length;
   if (threads > 0) {
     lines.push(

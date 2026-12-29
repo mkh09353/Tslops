@@ -13,6 +13,7 @@ import {
   CircleDotIcon,
   ExternalLinkIcon,
   MessageSquareIcon,
+  MessageSquarePlusIcon,
   XIcon,
 } from "lucide-react";
 import { part, plural, T, useGT, useMessages } from "gt-react";
@@ -36,6 +37,7 @@ import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "../ui/empty";
 import { RefreshIcon } from "../ui/refresh-icon";
 import { SidebarInset } from "../ui/sidebar";
 import { Spinner } from "../ui/spinner";
+import { Textarea } from "../ui/textarea";
 import { toastManager } from "../ui/toast";
 import { ToggleGroup, ToggleGroupItem } from "../ui/toggle-group";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
@@ -63,7 +65,7 @@ interface InboxRow {
 function useAddressFeedback() {
   const gt = useGT();
   const startTurn = useOrchestrationCommand(threadEnvironment.startTurn, { reportFailure: false });
-  return async (row: InboxRow, verdicts: Verdicts): Promise<boolean> => {
+  return async (row: InboxRow, verdicts: Verdicts, note: string): Promise<boolean> => {
     if (row.owner === null) return false;
     const result = await startTurn({
       environmentId: row.owner.environmentId,
@@ -72,7 +74,7 @@ function useAddressFeedback() {
         message: {
           messageId: newMessageId(),
           role: "user",
-          text: buildAddressFeedbackPrompt(row.entry, row.attention, verdicts),
+          text: buildAddressFeedbackPrompt(row.entry, row.attention, verdicts, note),
           attachments: [],
         },
         runtimeMode: row.owner.runtimeMode,
@@ -226,7 +228,7 @@ function RepositorySection({
   const sendable = rows.filter((row) => row.attention.actionable && row.owner !== null);
   const addressAll = async () => {
     setSending(true);
-    const sent = await Promise.all(sendable.map((row) => addressFeedback(row, new Map())));
+    const sent = await Promise.all(sendable.map((row) => addressFeedback(row, new Map(), "")));
     setSending(false);
     const count = sent.filter(Boolean).length;
     if (count > 0) {
@@ -284,13 +286,20 @@ const InboxRowItem = memo(function InboxRowItem({
   const [expanded, setExpanded] = useState(false);
   const [sending, setSending] = useState(false);
   const [verdicts, setVerdicts] = useState<Verdicts>(new Map());
+  const [noteOpen, setNoteOpen] = useState(false);
+  const [note, setNote] = useState("");
   const readyLabels = entry.labels.filter((label) => isReadyLabel(label.name));
   const resolvedCount = entry.reviewThreads.length - attention.unresolved.length;
+  const canSendNote = owner !== null && !sending && (attention.actionable || note.trim() !== "");
 
   const send = async () => {
     setSending(true);
-    const sent = await addressFeedback(row, verdicts);
+    const sent = await addressFeedback(row, verdicts, note);
     setSending(false);
+    if (sent) {
+      setNote("");
+      setNoteOpen(false);
+    }
     if (sent && owner !== null) {
       toastManager.add({
         type: "success",
@@ -308,11 +317,7 @@ const InboxRowItem = memo(function InboxRowItem({
   };
 
   const addressDisabledReason =
-    owner === null
-      ? gt`No T3 thread is linked to this pull request.`
-      : !attention.actionable
-        ? gt`Nothing to address.`
-        : null;
+    owner === null ? gt`No T3 thread is linked to this pull request.` : null;
 
   return (
     <li className="bg-card">
@@ -409,6 +414,27 @@ const InboxRowItem = memo(function InboxRowItem({
               <ChevronRightIcon className={cn(expanded && "rotate-90")} />
             </Button>
           ) : null}
+          {attention.actionable ? (
+            <Tooltip>
+              <TooltipTrigger
+                render={
+                  <Button
+                    variant="ghost-muted"
+                    size="icon-xs"
+                    aria-label={gt`Address with your own instructions`}
+                    aria-expanded={noteOpen}
+                    disabled={owner === null}
+                    onClick={() => setNoteOpen((open) => !open)}
+                  />
+                }
+              >
+                <MessageSquarePlusIcon />
+              </TooltipTrigger>
+              <TooltipPopup>
+                <T>Address with your own instructions</T>
+              </TooltipPopup>
+            </Tooltip>
+          ) : null}
           <Tooltip>
             <TooltipTrigger
               render={
@@ -416,7 +442,9 @@ const InboxRowItem = memo(function InboxRowItem({
                   variant="outline"
                   size="xs"
                   disabled={addressDisabledReason !== null || sending}
-                  onClick={() => void send()}
+                  onClick={() =>
+                    attention.actionable ? void send() : setNoteOpen((open) => !open)
+                  }
                 />
               }
             >
@@ -425,11 +453,56 @@ const InboxRowItem = memo(function InboxRowItem({
             </TooltipTrigger>
             <TooltipPopup>
               {addressDisabledReason ??
-                gt`Queue a message in "${{ title: owner?.title }}" to fix, reply to, and resolve this feedback, then push.`}
+                (attention.actionable
+                  ? gt`Queue a message in "${{ title: owner?.title }}" to fix, reply to, and resolve this feedback, then push.`
+                  : gt`Nothing to address. Write what "${{ title: owner?.title }}" should do with this pull request.`)}
             </TooltipPopup>
           </Tooltip>
         </div>
       </div>
+      {noteOpen && owner !== null ? (
+        <form
+          className="flex flex-col gap-2 border-border border-t bg-muted/30 px-3 py-3 ps-10"
+          onSubmit={(event) => {
+            event.preventDefault();
+            if (canSendNote) void send();
+          }}
+        >
+          <Textarea
+            size="sm"
+            rows={2}
+            autoFocus
+            value={note}
+            aria-label={gt`Instructions for the agent`}
+            placeholder={
+              attention.actionable
+                ? gt`Anything to add, such as a critique or a change of plan. Sent with the standard instructions, and it takes priority over them.`
+                : gt`What should the agent do? For example: sync this with staging.`
+            }
+            onChange={(event) => setNote(event.target.value)}
+            onKeyDown={(event) => {
+              if (event.key === "Escape") setNoteOpen(false);
+              if (event.key === "Enter" && (event.metaKey || event.ctrlKey)) {
+                event.preventDefault();
+                if (canSendNote) void send();
+              }
+            }}
+          />
+          <div className="flex items-center justify-end gap-1.5">
+            <Button type="button" variant="ghost" size="xs" onClick={() => setNoteOpen(false)}>
+              <T>Cancel</T>
+            </Button>
+            <Button type="submit" variant="outline" size="xs" disabled={!canSendNote}>
+              {sending ? <Spinner /> : <BotIcon />}
+              {attention.actionable ? (
+                <T context="verb, asks the agent to address review feedback">Address</T>
+              ) : (
+                <T context="verb, sends a message to the agent">Send</T>
+              )}
+            </Button>
+          </div>
+        </form>
+      ) : null}
       {expanded && attention.unresolved.length > 0 ? (
         <ReviewThreadList
           threads={attention.unresolved}
