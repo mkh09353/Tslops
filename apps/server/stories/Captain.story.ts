@@ -294,7 +294,7 @@ describe("Spec: Captains", () => {
   });
 
   it.effect("starts no captain while the lab is off", () =>
-    Story.make({ name: "captain-off" })(
+    Story.make({ name: "captain-off", settings: { captainsEnabled: false } })(
       Story.when(Thread.create(captain, { captain: true })),
       Story.rejected("OrchestratorDispatchError", /T3 Captains is off/),
     ),

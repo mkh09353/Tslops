@@ -17,6 +17,7 @@ import { useOlderSettledShelf, useOlderSettledShelfGrowth } from "~/state/olderS
 import { buildThreadRouteParams } from "~/threadRoutes";
 import { formatRelativeTimeLabel } from "@t3tools/client-runtime/relative-time";
 import { ChangeRequestStatusIcon } from "../ThreadStatusIndicators";
+import { PullRequestGlyph } from "../pullRequest/pullRequestIcons";
 import { Badge } from "../ui/badge";
 import { Button } from "../ui/button";
 import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "../ui/empty";
@@ -334,11 +335,15 @@ function MapThreadRow({
       ) : null}
       {pullRequestBadge ? (
         <span className="shrink-0 text-secondary-label">
-          <ChangeRequestStatusIcon
-            state={pullRequestBadge.state === "draft" ? "open" : pullRequestBadge.state}
-            isDraft={pullRequestBadge.state === "draft"}
-            className="size-3.5"
-          />
+          {pullRequestBadge.state === null ? (
+            <PullRequestGlyph.pullRequest className="size-3.5" />
+          ) : (
+            <ChangeRequestStatusIcon
+              state={pullRequestBadge.state === "draft" ? "open" : pullRequestBadge.state}
+              isDraft={pullRequestBadge.state === "draft"}
+              className="size-3.5"
+            />
+          )}
         </span>
       ) : null}
       <span className="shrink-0 text-secondary-label text-xs tabular-nums">
